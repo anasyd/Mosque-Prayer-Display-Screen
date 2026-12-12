@@ -70,7 +70,7 @@ export function AnnouncementForm ({
           Announcement Type
         </label>
         <select
-          className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-mosqueBrand-onPrimary focus:border-mosqueBrand-onPrimary outline-none"
+          className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-mosqueBrand-onPrimary focus:border-mosqueBrand-onPrimary outline-hidden"
           value={type}
           onChange={(e) => setType(e.target.value as any)}
           disabled={isLoading}
@@ -85,7 +85,7 @@ export function AnnouncementForm ({
         <label className="block text-sm font-medium mb-1">Date</label>
         <input
           type="date"
-          className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-mosqueBrand-onPrimary outline-none"
+          className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-mosqueBrand-onPrimary outline-hidden"
           value={date}
           onChange={(e) => setDate(e.target.value)}
           disabled={isLoading}
@@ -97,7 +97,7 @@ export function AnnouncementForm ({
         <label className="block text-sm font-medium mb-1">Start Time</label>
         <input
           type="time"
-          className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-mosqueBrand-onPrimary outline-none"
+          className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-mosqueBrand-onPrimary outline-hidden"
           value={startTime}
           onChange={(e) => setStartTime(e.target.value)}
           disabled={isLoading}
@@ -112,7 +112,7 @@ export function AnnouncementForm ({
         <input
           type="number"
           min={1}
-          className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-mosqueBrand-onPrimary outline-none"
+          className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-mosqueBrand-onPrimary outline-hidden"
           value={duration}
           onChange={(e) => setDuration(Number(e.target.value))}
           disabled={isLoading}
@@ -129,7 +129,7 @@ export function AnnouncementForm ({
           <input
             type="text"
             placeholder=""
-            className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-mosqueBrand-onPrimary outline-none"
+            className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-mosqueBrand-onPrimary outline-hidden"
             value={carReg}
             onChange={(e) => setCarReg(e.target.value)}
             disabled={isLoading}
@@ -142,7 +142,7 @@ export function AnnouncementForm ({
         <label className="block text-sm font-medium mb-1">Message</label>
         <textarea
           rows={3}
-          className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-mosqueBrand-onPrimary outline-none"
+          className="w-full rounded-xl border border-slate-300 px-4 py-2 text-sm bg-slate-50 focus:ring-2 focus:ring-mosqueBrand-onPrimary outline-hidden"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           disabled={isLoading}

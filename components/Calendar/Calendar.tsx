@@ -46,7 +46,7 @@ export default function Calendar({
         <nav className="mt-4 sm:mt-0 flex gap-2 sm:gap-4">
           <Link
             href="/calendar-prints"
-            className="inline-block px-4 py-2 rounded-md bg-mosqueBrand-primary text-mosqueBrand-onPrimary hover:bg-mosqueBrand-primary/90 focus:outline-none focus:bg-mosqueBrand-primary/80 transition"
+            className="inline-block px-4 py-2 rounded-md bg-mosqueBrand-primary text-mosqueBrand-onPrimary hover:bg-mosqueBrand-primary/90 focus:outline-hidden focus:bg-mosqueBrand-primary/80 transition"
           >
             Print Calendar
           </Link>
@@ -60,14 +60,14 @@ export default function Calendar({
                 <tr>
                   <th
                     scope="col"
-                    className="sticky top-0 z-10 border-b border-gray-300 bg-white bg-opacity-75 py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 backdrop-blur backdrop-filter"
+                    className="sticky top-0 z-10 border-b border-gray-300 bg-white/75 py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 backdrop-blur-sm backdrop-filter"
                     key={`header_date`}
                   >
                     Date
                   </th>
                   <th
                     scope="col"
-                    className="sticky top-0 z-10 border-b border-gray-300 bg-white bg-opacity-75 py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 backdrop-blur backdrop-filter"
+                    className="sticky top-0 z-10 border-b border-gray-300 bg-white/75 py-3.5 pl-4 pr-3 text-left text-sm font-semibold text-gray-900 backdrop-blur-sm backdrop-filter"
                     key={`header_day`}
                   >
                     Day
@@ -76,7 +76,7 @@ export default function Calendar({
                   {headers.map((header, i) => (
                     <th
                       scope="col"
-                      className="sticky top-0 z-10 border-b border-gray-300 bg-white bg-opacity-75 px-3 py-3.5 text-center text-sm font-semibold text-gray-900 backdrop-blur backdrop-filter sm:table-cell"
+                      className="sticky top-0 z-10 border-b border-gray-300 bg-white/75 px-3 py-3.5 text-center text-sm font-semibold text-gray-900 backdrop-blur-sm backdrop-filter sm:table-cell"
                       key={`header_${i}`}
                     >
                       {header}

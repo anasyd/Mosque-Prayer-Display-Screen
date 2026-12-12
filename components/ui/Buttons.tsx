@@ -15,7 +15,7 @@ export function PrimaryButton ({
       bg-mosqueBrand-primary text-mosqueBrand-onPrimary font-semibold
       hover:bg-mosqueBrand-primary/90 active:bg-mosqueBrand-primary/80
       disabled:bg-mosqueBrand-primary/40
-      focus:outline-none focus:ring-2 focus:bg-mosqueBrand-primary
+      focus:outline-hidden focus:ring-2 focus:bg-mosqueBrand-primary
       focus:ring-offset-2 focus:ring-offset-mosqueBrand-primary"
       onClick={onClick}
       {...props}

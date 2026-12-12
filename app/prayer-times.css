@@ -1,3 +1,5 @@
+@reference "./globals.css";
+
 body {
   @apply bg-mosqueBrand;
 }

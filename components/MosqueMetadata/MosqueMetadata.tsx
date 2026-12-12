@@ -7,7 +7,7 @@ export default function MosqueMetadata({
 }) {
   return (
     <div className="md:flex text-mosqueBrand-onPrimary text-center md:text-left">
-      <div className="mr-4 flex-shrink-0 self-center">
+      <div className="mr-4 shrink-0 self-center">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           className="m-2 max-w-full lg:max-w-lg max-h-16 mx-auto"

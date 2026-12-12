@@ -7,18 +7,11 @@ const onPrimaryAltColor  = process.env.THEME_COLOR_ON_PRIMARY_ALT || '#FFFFFF';
 const highlightColor     = process.env.THEME_COLOR_HIGHLIGHT   || '#10b981';
 
 const config: Config = {
-    darkMode: ["class"],
+    darkMode: "class",
     content: [  
     "./pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./components/**/*.{js,ts,jsx,tsx,mdx}",
     "./app/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
-  safelist: [
-    "lg:grid-cols-5",
-    "lg:grid-cols-4",
-    "lg:grid-cols-3",
-    "lg:grid-cols-2",
-    "lg:grid-cols-1",
   ],
   theme: {
   	extend: {

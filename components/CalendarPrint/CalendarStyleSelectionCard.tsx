@@ -19,7 +19,7 @@ export default function CalendarStyleSelectionCard({ calendarId, data }: { calen
 
   return (
     <Card
-      className="max-w-full lg:max-w-lg rounded-xl border border-gray-200 shadow p-2 pb-4 md:p-4 bg-white "
+      className="max-w-full lg:max-w-lg rounded-xl border border-gray-200 shadow-sm p-2 pb-4 md:p-4 bg-white "
     >
       <CardHeader>
         <CardTitle>{calendarDisplayName}</CardTitle>

@@ -33,7 +33,7 @@ export default function AddAnnouncement() {
 
   return (
     <>
-      <div className="w-full rounded-xl border border-gray-200 shadow p-4 bg-white max-w-xl">
+      <div className="w-full rounded-xl border border-gray-200 shadow-sm p-4 bg-white max-w-xl">
         <div className="flex items-center gap-4 mb-2">
           <h3 className="text-lg font-semibold">Announcement</h3>
           <span
