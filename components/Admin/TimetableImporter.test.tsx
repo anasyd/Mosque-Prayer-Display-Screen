@@ -23,6 +23,36 @@ it("retries saving the existing preview instead of extracting the image again", 
 const draftKey = "timetable-import-draft-v1"
 const savedPreview = { changes: [{ date: "2026-10-23", times: { fajr_start: "05:30" } }], warnings: ["Check the source image"] }
 
+it("flags the New Year jump and saves only selected dates after a reload", async () => {
+  const changes = [
+    { date: "2026-12-30", times: { asr_first_start: "14:01" } },
+    { date: "2026-12-31", times: { asr_first_start: "14:02" } },
+    { date: "2027-01-01", times: { asr_first_start: "14:33" } },
+    { date: "2027-01-02", times: { asr_first_start: "14:34" } },
+  ]
+  localStorage.setItem(draftKey, JSON.stringify({ preview: { changes, warnings: [] }, fileName: "timetable.jpg" }))
+  const fetchMock = jest.fn().mockResolvedValue({ ok: true, json: async () => ({ updatedCells: 1, dates: 1 }) })
+  global.fetch = fetchMock
+
+  const view = render(<TimetableImporter />)
+  expect(await screen.findByText(/Asr on 01\/01\/27 is 31 minutes later/)).toBeTruthy()
+  fireEvent.click(screen.getByRole("button", { name: "Exclude January 2027" }))
+  expect(screen.queryByText(/31 minutes later/)).toBeNull()
+  fireEvent.click(screen.getByRole("checkbox", { name: "Include 30/12/26" }))
+  view.unmount()
+
+  render(<TimetableImporter />)
+  expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: "Include 01/01/27" })).checked).toBe(false)
+  fireEvent.click(screen.getByRole("checkbox", { name: "Include 31/12/26" }))
+  const apply = screen.getByRole<HTMLButtonElement>("button", { name: "Apply to Google Sheet" })
+  expect(apply.disabled).toBe(true)
+  fireEvent.click(screen.getByRole("checkbox", { name: "Include 31/12/26" }))
+  fireEvent.click(apply)
+  await waitFor(() => expect(screen.getByText("Updated 1 start-time cells across 1 dates.")).toBeTruthy())
+  expect(fetchMock.mock.calls[0][1].method).toBe("PUT")
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body).changes).toEqual([changes[1]])
+})
+
 it("shows the new filename and retries reading when an older draft is open", async () => {
   localStorage.setItem(draftKey, JSON.stringify({ preview: savedPreview, fileName: "saved.png" }))
   global.fetch = jest.fn()

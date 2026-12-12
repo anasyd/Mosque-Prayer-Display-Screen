@@ -1,11 +1,21 @@
 import { PrayerStartKey, TimetableChange, TimetableImportPreview, TimetableTimes } from "@/types/TimetableImportType"
 
-export const START_TIME_KEYS: PrayerStartKey[] = [
-  "fajr_start", "sunrise_start", "zuhr_start", "asr_first_start", "maghrib_start", "isha_start",
-]
+export const PRAYER_START_COLUMNS = [
+  ["fajr_start", "Fajr"], ["sunrise_start", "Sunrise"], ["zuhr_start", "Dhuhr"],
+  ["asr_first_start", "Asr"], ["maghrib_start", "Maghrib"], ["isha_start", "Isha"],
+] as const
+
+export const START_TIME_KEYS = PRAYER_START_COLUMNS.map(([key]) => key)
 
 const TIME_RE = /^(?:[01]\d|2[0-3]):[0-5]\d$/
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+const DAY_MS = 86_400_000
+const MINUTES_PER_DAY = 1_440
+const UNUSUAL_CHANGE_MINUTES = 20
+const londonOffset = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London",
+  timeZoneName: "shortOffset",
+})
 
 export function normalizeTime(value: unknown): string | null {
   if (typeof value !== "string") return null
@@ -13,6 +23,40 @@ export function normalizeTime(value: unknown): string | null {
   if (!match) return null
   const time = `${match[1].padStart(2, "0")}:${match[2]}`
   return TIME_RE.test(time) ? time : null
+}
+
+function getLondonOffset(date: number): number {
+  // At noon UTC the offset is the one in effect at all six UK prayer times.
+  const zone = londonOffset.formatToParts(date + DAY_MS / 2).find((part) => part.type === "timeZoneName")?.value
+  const match = zone?.match(/^GMT([+-])(\d+)(?::(\d\d))?$/)
+  return match ? (match[1] === "+" ? 1 : -1) * (Number(match[2]) * 60 + Number(match[3] ?? 0)) : 0
+}
+
+function toMinutes(time: string): number {
+  const [hours, minutes] = time.split(":").map(Number)
+  return hours * 60 + minutes
+}
+
+export function findUnusualPrayerTimeChanges(changes: TimetableChange[]) {
+  const sorted = [...changes].sort((a, b) => a.date.localeCompare(b.date))
+  return sorted.flatMap((current, index) => {
+    const previous = sorted[index - 1]
+    if (!previous) return []
+    const currentDate = Date.parse(current.date)
+    const previousDate = Date.parse(previous.date)
+    if (currentDate - previousDate !== DAY_MS) return []
+
+    const offsetChange = getLondonOffset(currentDate) - getLondonOffset(previousDate)
+    return PRAYER_START_COLUMNS.flatMap(([key, prayer]) => {
+      const from = previous.times[key]
+      const to = current.times[key]
+      if (!from || !to) return []
+      const difference = toMinutes(to) - toMinutes(from)
+      const clockChange = (difference + MINUTES_PER_DAY * 1.5) % MINUTES_PER_DAY - MINUTES_PER_DAY / 2
+      if (Math.min(Math.abs(clockChange), Math.abs(clockChange - offsetChange)) < UNUSUAL_CHANGE_MINUTES) return []
+      return [{ key, prayer, previousDate: previous.date, date: current.date, from, to, changeMinutes: clockChange }]
+    })
+  })
 }
 
 export function parseGeminiTimetableResponse(raw: string): TimetableImportPreview {
@@ -27,7 +71,11 @@ export function parseGeminiTimetableResponse(raw: string): TimetableImportPrevie
     if (!row || typeof row !== "object") { warnings.push(`Row ${index + 1} was not readable`); return }
     const candidate = row as Record<string, unknown>
     const date = typeof candidate.date === "string" ? candidate.date.trim() : ""
-    if (!DATE_RE.test(date)) { warnings.push(`Row ${index + 1} has an invalid Gregorian date`); return }
+    const dateNumber = Date.parse(date)
+    if (!DATE_RE.test(date) || !Number.isFinite(dateNumber) || new Date(dateNumber).toISOString().slice(0, 10) !== date) {
+      warnings.push(`Row ${index + 1} has an invalid Gregorian date`)
+      return
+    }
     const inputTimes = candidate.times && typeof candidate.times === "object" ? candidate.times as Record<string, unknown> : candidate
     const times: TimetableTimes = {}
     for (const key of START_TIME_KEYS) {
