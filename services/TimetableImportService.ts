@@ -4,11 +4,20 @@ import { TimetableImportPreview } from "@/types/TimetableImportType"
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? ""
 // Keep this configurable because Gemini model names and availability can change.
-const GEMINI_MODEL = process.env.GEMINI_MODEL ?? "gemini-3.8-flash"
-const GEMINI_FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.7-flash,gemini-3.6-flash")
+const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite"
+const GEMINI_FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS ?? "gemini-3.8-flash")
   .split(",")
   .map((model) => model.trim())
   .filter(Boolean)
+const IMPORT_TIMEOUT_MS = 50_000
+const MODEL_TIMEOUT_MS = 25_000
+const GEMINI_HTTP_ERRORS: Record<number, string> = {
+  404: "model unavailable",
+  408: "timed out",
+  429: "rate limit or quota reached",
+  503: "temporarily overloaded",
+  504: "timed out",
+}
 
 const GEMINI_PROMPT = `Read this prayer timetable image and return ONLY valid JSON.
 Use the visible Gregorian date in each row as the source of truth. Do not infer or shift dates using Hijri dates.
@@ -17,63 +26,61 @@ Times must be 24-hour HH:mm. Use null for an unreadable cell. Never include cong
 
 export async function extractTimetableFromImage(image: Buffer, mimeType: string): Promise<TimetableImportPreview> {
   if (!GEMINI_API_KEY) throw new Error("GEMINI_API_KEY has not been configured")
-  const models = [...new Set([GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS])]
-  const requestBody = JSON.stringify({
-    contents: [{ parts: [{ text: GEMINI_PROMPT }, { inlineData: { mimeType, data: image.toString("base64") } }] }],
-    generationConfig: { responseMimeType: "application/json", temperature: 0 },
-  })
-  let lastError = "Gemini request failed"
-
-  // Keep the entire operation within the route's execution budget.
-  const deadline = Date.now() + 110_000
+  // Google routes the older model ID to 3.8 Flash.
+  const models = [...new Set([GEMINI_MODEL, ...GEMINI_FALLBACK_MODELS]
+    .map((model) => model === "gemini-3.7-flash" ? "gemini-3.8-flash" : model))]
+  const contents = [{ parts: [{ text: GEMINI_PROMPT }, { inlineData: { mimeType, data: image.toString("base64") } }] }]
+  const failures: string[] = []
+  const deadline = Date.now() + IMPORT_TIMEOUT_MS
   for (const model of models) {
-    for (let attempt = 0; attempt < 3 && Date.now() < deadline; attempt++) {
-      let response: Response
-      try {
-        response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
-          body: requestBody,
-          signal: AbortSignal.timeout(Math.min(25_000, deadline - Date.now())),
-        })
-      } catch {
-        lastError = `Gemini timed out or could not be reached using ${model}. Please retry.`
-        if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 1000 * 2 ** attempt + Math.random() * 250))
-        continue
-      }
+    const remaining = deadline - Date.now()
+    if (remaining <= 0) break
 
-      if (response.ok) {
-        const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> }
-        const text = payload.candidates?.[0]?.content?.parts?.filter((part) => !part.thought).map((part) => part.text ?? "").join("")
-        try {
-          if (!text) throw new Error("No readable timetable returned")
-          const preview = parseGeminiTimetableResponse(text)
-          if (!preview.changes.length) throw new Error("No valid timetable rows returned")
-          return preview
-        } catch {
-          lastError = `Gemini returned an incomplete or unreadable timetable using ${model}. Try a clearer image.`
-          break
-        }
-      }
-
-      lastError = `Gemini request failed (${response.status}) using ${model}.`
-      if (response.status === 401 || response.status === 403 || response.status === 400) {
-        throw new Error(`${lastError} Check the Gemini API key, billing, and model configuration.`)
-      }
-      if (response.status === 404) break
-      if (![408, 429, 500, 502, 503, 504].includes(response.status)) throw new Error(lastError)
-      lastError += " The service is busy or its quota is exhausted. Please retry shortly."
-      if (attempt < 2) {
-        const retryAfter = response.headers.get("retry-after")
-        const delay = retryAfter ? Number(retryAfter) * 1000 : 1000 * 2 ** attempt + Math.random() * 250
-        // Long quota cooldowns should fall back instead of holding the request open.
-        if (!Number.isFinite(delay) || delay > 5000 || Date.now() + delay >= deadline) break
-        await new Promise((resolve) => setTimeout(resolve, delay))
-      }
+    const signal = AbortSignal.timeout(Math.min(MODEL_TIMEOUT_MS, remaining))
+    const generationConfig: { responseMimeType: string; thinkingConfig?: { thinkingLevel: string } } = {
+      responseMimeType: "application/json",
     }
+    if (["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"].includes(model)) {
+      generationConfig.thinkingConfig = { thinkingLevel: "LOW" }
+    }
+
+    let response: Response
+    try {
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+        body: JSON.stringify({ contents, generationConfig }),
+        signal,
+      })
+    } catch {
+      failures.push(`${model}: ${signal.aborted ? "timed out" : "could not connect"}`)
+      continue
+    }
+
+    if (!response.ok) {
+      if ([400, 401, 403].includes(response.status)) {
+        throw new Error(`Gemini rejected the request for ${model} (HTTP ${response.status}). Check the Gemini API key, billing, and model configuration.`)
+      }
+      const reason = GEMINI_HTTP_ERRORS[response.status] ?? "request failed"
+      failures.push(`${model}: ${reason} (HTTP ${response.status})`)
+      continue
+    }
+
+    try {
+      const payload = await response.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> }
+      const text = payload.candidates?.[0]?.content?.parts?.filter((part) => !part.thought).map((part) => part.text ?? "").join("")
+      if (text) {
+        const preview = parseGeminiTimetableResponse(text)
+        if (preview.changes.length) return preview
+      }
+    } catch {
+      // Try the next model if this response could not be read.
+    }
+    failures.push(`${model}: ${signal.aborted ? "timed out" : "returned an unreadable timetable"}`)
   }
 
-  throw new Error(lastError)
+  const detail = failures.join("; ") || "The request timed out"
+  throw new Error(`Gemini could not read the timetable. ${detail}. Please retry.`)
 }
 
 export async function applyTimetableChanges(preview: TimetableImportPreview) {

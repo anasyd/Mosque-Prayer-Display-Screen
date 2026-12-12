@@ -23,6 +23,21 @@ it("retries saving the existing preview instead of extracting the image again", 
 const draftKey = "timetable-import-draft-v1"
 const savedPreview = { changes: [{ date: "2026-10-23", times: { fajr_start: "05:30" } }], warnings: ["Check the source image"] }
 
+it("shows the new filename and retries reading when an older draft is open", async () => {
+  localStorage.setItem(draftKey, JSON.stringify({ preview: savedPreview, fileName: "saved.png" }))
+  global.fetch = jest.fn()
+    .mockResolvedValueOnce({ ok: false, json: async () => ({ error: "Gemini is overloaded" }) })
+    .mockResolvedValueOnce({ ok: true, json: async () => savedPreview })
+  render(<TimetableImporter />)
+  await screen.findByText("saved.png")
+  fireEvent.change(screen.getByLabelText("Choose timetable image"), { target: { files: [new File(["image"], "new.png", { type: "image/png" })] } })
+  await screen.findByText("new.png")
+  expect(screen.getByText("Saved preview from saved.png")).toBeTruthy()
+  fireEvent.click(await screen.findByRole("button", { name: "Retry reading" }))
+  await waitFor(() => expect(JSON.parse(localStorage.getItem(draftKey)!).fileName).toBe("new.png"))
+  expect((global.fetch as jest.Mock).mock.calls.map((call) => call[1].method)).toEqual(["POST", "POST"])
+})
+
 it("restores a generated draft after leaving the page and retains it after a failed save", async () => {
   global.fetch = jest.fn()
     .mockResolvedValueOnce({ ok: true, json: async () => savedPreview })
